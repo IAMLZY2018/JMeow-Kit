@@ -1,0 +1,61 @@
+# -*- coding: utf-8 -*-
+"""
+抖音评论采集器 - Edge 浏览器管理模块
+"""
+import time
+import subprocess
+import requests
+
+from ..config import EDGE_PATH, DEBUG_PORT, USER_DATA_DIR
+from ..utils.logger import log_print
+
+
+def is_debug_port_open():
+    """检查调试端口是否已开启
+    
+    Returns:
+        bool: 端口是否开启
+    """
+    try:
+        return requests.get(f"http://localhost:{DEBUG_PORT}/json", timeout=2).status_code == 200
+    except:
+        return False
+
+
+def start_edge():
+    """启动 Edge 浏览器"""
+    print("🚀 启动 Edge...")
+    subprocess.Popen([
+        EDGE_PATH,
+        f"--remote-debugging-port={DEBUG_PORT}",
+        f"--user-data-dir={USER_DATA_DIR}",
+        "--start-maximized",
+        "--disable-infobars",
+        "--disable-extensions",
+    ])
+    for _ in range(10):
+        if is_debug_port_open():
+            print("✅ Edge 启动成功")
+            return
+        time.sleep(1)
+    raise RuntimeError("❌ Edge 启动失败")
+
+
+def connect_edge(p):
+    """连接到 Edge 浏览器
+    
+    Args:
+        p: Playwright 实例
+        
+    Returns:
+        tuple: (browser, page) 浏览器和页面对象
+    """
+    if not is_debug_port_open():
+        start_edge()
+    else:
+        log_print("✅ Edge 已运行")
+    browser = p.chromium.connect_over_cdp(f"http://localhost:{DEBUG_PORT}")
+    ctx = browser.contexts[0]
+    # 每次都创建新的页面（标签页），而不是复用现有页面
+    page = ctx.new_page()
+    return browser, page

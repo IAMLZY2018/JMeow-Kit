@@ -1,0 +1,100 @@
+# -*- coding: utf-8 -*-
+"""
+主窗口模块
+"""
+from PySide6.QtWidgets import (
+    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
+    QPushButton, QStackedWidget, QFrame
+)
+from PySide6.QtCore import Qt
+
+from .config_manager import Config
+from .douyin_tool_page import DouyinToolPage
+from .short_video_tool_page import ShortVideoToolPage
+from .title_bar import TitleBar
+
+
+class MainWindow(QMainWindow):
+    """主窗口"""
+    
+    def __init__(self):
+        super().__init__()
+        self.config = Config()
+        self.init_ui()
+    
+    def init_ui(self):
+        self.setWindowTitle("JMeow Kit - 工具集")
+        self.setMinimumSize(900, 650)
+        
+        # 隐藏系统标题栏
+        self.setWindowFlags(Qt.FramelessWindowHint)
+        
+        # 设置窗口背景透明，避免多层背景
+        self.setAttribute(Qt.WA_TranslucentBackground, True)
+        
+        # 主框（包含所有内容）- 使用样式表实现圆角
+        main_frame = QFrame()
+        main_frame.setObjectName("mainFrame")
+        main_frame.setStyleSheet("""
+            #mainFrame {
+                border: 1px solid #999999;
+                border-radius: 8px;
+                background-color: white;
+            }
+        """)
+        self.setCentralWidget(main_frame)
+        
+        frame_layout = QVBoxLayout(main_frame)
+        frame_layout.setContentsMargins(0, 0, 0, 0)
+        frame_layout.setSpacing(0)
+        
+        # 自定义标题栏
+        self.title_bar = TitleBar(self)
+        frame_layout.addWidget(self.title_bar)
+        
+        # 内容区域
+        content_widget = QWidget()
+        content_layout = QVBoxLayout(content_widget)
+        content_layout.setContentsMargins(20, 15, 20, 20)
+        content_layout.setSpacing(15)
+        
+        # 导航栏
+        nav_layout = QHBoxLayout()
+        nav_layout.setSpacing(10)
+        
+        # 导航按钮
+        self.douyin_btn = QPushButton("抖音工具")
+        self.douyin_btn.setCheckable(True)
+        self.douyin_btn.setChecked(True)
+        self.douyin_btn.clicked.connect(lambda: self.switch_page(0))
+        nav_layout.addWidget(self.douyin_btn)
+        
+        self.short_video_btn = QPushButton("短视频工具")
+        self.short_video_btn.setCheckable(True)
+        self.short_video_btn.clicked.connect(lambda: self.switch_page(1))
+        nav_layout.addWidget(self.short_video_btn)
+        
+        nav_layout.addStretch()
+        
+        content_layout.addLayout(nav_layout)
+        
+        # 页面容器
+        self.page_stack = QStackedWidget()
+        
+        # 抖音工具页面
+        self.douyin_page = DouyinToolPage(self.config)
+        self.page_stack.addWidget(self.douyin_page)
+        
+        # 短视频工具页面
+        self.short_video_page = ShortVideoToolPage()
+        self.page_stack.addWidget(self.short_video_page)
+        
+        content_layout.addWidget(self.page_stack)
+        
+        frame_layout.addWidget(content_widget)
+    
+    def switch_page(self, index):
+        """切换页面"""
+        self.douyin_btn.setChecked(index == 0)
+        self.short_video_btn.setChecked(index == 1)
+        self.page_stack.setCurrentIndex(index)
