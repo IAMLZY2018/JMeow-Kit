@@ -1,9 +1,0 @@
-        self.collect_replies_cb = QCheckBox("采集子评论")
-        self.collect_replies_cb.setChecked(True)
-        options_layout.addWidget(self.collect_replies_cb)
-        
-        # 添加提示符号
-        tip_label = QLabel("ℹ️")
-        tip_label.setToolTip("开启子评论采集速度会慢很多，非必要可以不开")
-        tip_label.setStyleSheet("QLabel { color: #666; }")
-        options_layout.addWidget(tip_label)

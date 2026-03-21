@@ -22,6 +22,15 @@ class MainWindow(QMainWindow):
         self.config = Config()
         self.init_ui()
     
+    def closeEvent(self, event):
+        """窗口关闭事件"""
+        # 关闭无头浏览器
+        from dy.comment.browser.edge_manager import close_headless_browser
+        close_headless_browser()
+        
+        # 接受关闭事件
+        event.accept()
+    
     def init_ui(self):
         self.setWindowTitle("JMeow Kit - 工具集")
         self.setMinimumSize(900, 650)

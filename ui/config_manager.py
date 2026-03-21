@@ -8,7 +8,8 @@ from pathlib import Path
 from dy.comment.config import (
     SCROLL_STEPS, SCROLL_DELTA, SCROLL_JITTER, SCROLL_PAUSE,
     NO_GROWTH_LIMIT, EDGE_PATH, DEBUG_PORT, USER_DATA_DIR,
-    OUTPUT_FILE, REQUEST_LOG_FILE, EXPAND_REPLIES, COLLECT_MODE
+    OUTPUT_FILE, REQUEST_LOG_FILE, EXPAND_REPLIES, COLLECT_MODE,
+    OUTPUT_DIR, OUTPUT_FORMAT
 )
 
 
@@ -26,7 +27,12 @@ class Config:
         "DEBUG_PORT": DEBUG_PORT,
         "USER_DATA_DIR": USER_DATA_DIR,
         "COLLECT_MODE": COLLECT_MODE,
-        "EXPAND_REPLIES": EXPAND_REPLIES
+        "EXPAND_REPLIES": EXPAND_REPLIES,
+        # UI相关配置
+        "OUTPUT_DIR": OUTPUT_DIR,
+        "OUTPUT_FORMAT": OUTPUT_FORMAT,
+        "COLLECT_REPLIES": False,  # 是否采集子评论
+        "HEADLESS": False  # 是否无头运行
     }
     
     def __init__(self):

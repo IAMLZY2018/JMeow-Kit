@@ -5,7 +5,8 @@
 from pathlib import Path
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QLineEdit, QCheckBox, QTextEdit, QGroupBox, QMessageBox, QFileDialog
+    QLineEdit, QCheckBox, QTextEdit, QGroupBox, QMessageBox, QFileDialog,
+    QComboBox
 )
 from PySide6.QtGui import QFont, QClipboard
 from PySide6.QtCore import QEvent
@@ -115,7 +116,7 @@ class DouyinToolPage(QWidget):
         reply_option_layout.setSpacing(5)  # 设置小间距
         
         self.collect_replies_cb = QCheckBox("采集子评论")
-        self.collect_replies_cb.setChecked(False)
+        self.collect_replies_cb.setChecked(self.config.get("COLLECT_REPLIES", False))
         reply_option_layout.addWidget(self.collect_replies_cb)
         
         # 添加提示符号
@@ -129,11 +130,43 @@ class DouyinToolPage(QWidget):
         options_layout.addLayout(reply_option_layout)
         
         self.headless_cb = QCheckBox("无头运行")
-        self.headless_cb.setChecked(False)
+        self.headless_cb.setChecked(self.config.get("HEADLESS", False))
         options_layout.addWidget(self.headless_cb)
+        
+        # 数据保存格式选择
+        options_layout.addWidget(QLabel("保存格式:"))
+        self.format_combo = QComboBox()
+        self.format_combo.addItems(["CSV", "Excel", "JSON"])
+        # 加载保存的格式配置
+        saved_format = self.config.get("OUTPUT_FORMAT", "csv")
+        format_index = {"csv": 0, "excel": 1, "json": 2}.get(saved_format.lower(), 0)
+        self.format_combo.setCurrentIndex(format_index)
+        self.format_combo.setFixedWidth(80)
+        options_layout.addWidget(self.format_combo)
+        
+        # 更多设置按钮
+        settings_btn = QPushButton("更多设置")
+        settings_btn.clicked.connect(self.show_settings)
+        options_layout.addWidget(settings_btn)
         
         options_layout.addStretch()
         input_layout.addLayout(options_layout)
+        
+        # 数据保存目录
+        dir_layout = QHBoxLayout()
+        dir_layout.addWidget(QLabel("保存目录:"))
+        self.dir_input = QLineEdit()
+        self.dir_input.setPlaceholderText("默认保存到当前目录")
+        # 加载保存的目录配置
+        saved_dir = self.config.get("OUTPUT_DIR", ".")
+        self.dir_input.setText(saved_dir)
+        dir_layout.addWidget(self.dir_input)
+        
+        self.dir_btn = QPushButton("选择目录")
+        self.dir_btn.clicked.connect(self.select_output_dir)
+        dir_layout.addWidget(self.dir_btn)
+        
+        input_layout.addLayout(dir_layout)
         
         # 按钮行
         btn_layout = QHBoxLayout()
@@ -147,14 +180,6 @@ class DouyinToolPage(QWidget):
         self.stop_btn.clicked.connect(self.stop_collect)
         self.stop_btn.setEnabled(False)
         btn_layout.addWidget(self.stop_btn)
-        
-        self.export_btn = QPushButton("导出CSV")
-        self.export_btn.clicked.connect(self.export_csv)
-        btn_layout.addWidget(self.export_btn)
-        
-        settings_btn = QPushButton("设置")
-        settings_btn.clicked.connect(self.show_settings)
-        btn_layout.addWidget(settings_btn)
         
         btn_layout.addStretch()
         
@@ -190,6 +215,15 @@ class DouyinToolPage(QWidget):
         dialog = SettingsDialog(self.config, self)
         dialog.exec()
     
+    def select_output_dir(self):
+        """选择输出目录"""
+        dir_path = QFileDialog.getExistingDirectory(
+            self, "选择保存目录", 
+            self.dir_input.text() if self.dir_input.text() != "." else ""
+        )
+        if dir_path:
+            self.dir_input.setText(dir_path)
+    
     def start_collect(self):
         """开始采集"""
         url = self.url_input.text().strip()
@@ -216,6 +250,22 @@ class DouyinToolPage(QWidget):
         expand_replies = self.collect_replies_cb.isChecked()
         headless = self.headless_cb.isChecked()
         
+        # 获取输出格式和目录
+        output_format = self.format_combo.currentText().lower()
+        output_dir = self.dir_input.text().strip() or "."
+        
+        # 保存配置到本地文件
+        self.config.set("OUTPUT_FORMAT", output_format)
+        self.config.set("OUTPUT_DIR", output_dir)
+        self.config.set("COLLECT_REPLIES", expand_replies)
+        self.config.set("HEADLESS", headless)
+        self.config.save_config()
+        
+        # 更新配置
+        import dy.comment.config as comment_config
+        comment_config.OUTPUT_FORMAT = output_format
+        comment_config.OUTPUT_DIR = output_dir
+        
         # 创建采集线程
         self.collector_thread = CollectorThread(
             url, 
@@ -235,28 +285,6 @@ class DouyinToolPage(QWidget):
         if self.collector_thread:
             self.collector_thread.stop()
             self.append_log(log_print("正在停止采集..."))
-    
-    def export_csv(self):
-        """导出CSV"""
-        # 检查是否有采集结果文件
-        if not Path(OUTPUT_FILE).exists():
-            QMessageBox.warning(self, "警告", "没有可导出的数据，请先采集评论")
-            return
-        
-        # 选择保存路径
-        file_path, _ = QFileDialog.getSaveFileName(
-            self, "保存CSV文件", "douyin_comments.csv", "CSV文件 (*.csv)"
-        )
-        
-        if file_path:
-            try:
-                # 复制文件
-                import shutil
-                shutil.copy(OUTPUT_FILE, file_path)
-                self.append_log(log_print(f"✅ 导出文件: {file_path}"))
-                QMessageBox.information(self, "成功", f"文件已保存到: {file_path}")
-            except Exception as e:
-                QMessageBox.critical(self, "错误", f"导出失败: {e}")
     
     def append_log(self, msg):
         """添加日志"""

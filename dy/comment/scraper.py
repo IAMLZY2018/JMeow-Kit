@@ -10,12 +10,13 @@ from playwright.sync_api import sync_playwright
 
 from .config import (
     OUTPUT_FILE, REQUEST_LOG_FILE, COLLECT_MODE,
-    NO_GROWTH_LIMIT
+    NO_GROWTH_LIMIT, OUTPUT_DIR, OUTPUT_FORMAT
 )
 from . import config as config_module
 from .utils.logger import log_print
+from .utils.data_exporter import DataExporter
 from .browser.edge_manager import connect_edge
-from .page.page_detector import detect_page_type, get_comment_count
+from .page.page_detector import detect_page_type, get_comment_count, get_video_title
 from .collectors.fast_collector import FastCollector
 from .collectors.stable_collector import extract_comments
 from .comment.comment_handler import save_new, expand_replies, expand_replies_fast
@@ -124,7 +125,7 @@ def collect_note_stable(page, writer):
         else:
             no_growth = 0
 
-    print(f"\n🎉 完成！共 {total} 条评论，已保存至 {OUTPUT_FILE}")
+    print(f"\n🎉 完成！共 {total} 条评论")
 
 
 def collect_video_stable(page, writer):
@@ -181,7 +182,7 @@ def collect_video_stable(page, writer):
         else:
             no_growth = 0
 
-    print(f"\n🎉 完成！共 {total} 条评论，已保存至 {OUTPUT_FILE}")
+    print(f"\n🎉 完成！共 {total} 条评论")
 
 
 # ================= 极速模式采集 =================
@@ -310,18 +311,19 @@ def collect_fast(page, writer, page_type, log_writer=None, collector=None, csv_f
     page.remove_listener("response", collector.handle_response)
     
     log_print(f"🎉 完成！共 {total} 条评论")
-    log_print(f"📄 评论已保存至: {OUTPUT_FILE}")
-    log_print(f"📋 请求日志已保存至: {REQUEST_LOG_FILE}")
 
 
 # ================= 主流程 =================
-def scrape(url, mode=COLLECT_MODE, headless=False):
+def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
     """主采集流程
     
     Args:
         url: 目标URL
         mode: 采集模式 (stable/fast)
         headless: 是否使用无头模式
+    
+    Returns:
+        str: 保存的文件路径
     """
     page_type = detect_page_type(url)
     log_print(f"📄 页面类型：{page_type}")
@@ -452,22 +454,27 @@ def scrape(url, mode=COLLECT_MODE, headless=False):
         
         # 极速模式：刷新后立即注入 XHR 拦截器
         collector = None
+        exporter = None
+        
+        # 创建数据导出器
+        output_dir = getattr(config_module, 'OUTPUT_DIR', '.')
+        output_format = getattr(config_module, 'OUTPUT_FORMAT', 'csv')
+        
+        # 创建导出器（用于JSONL实时写入）
+        exporter = DataExporter(output_dir=output_dir, output_format=output_format)
+        
+        # JSONL文件对象和写入函数
+        f_jsonl = None
+        write_comment = None
+        f_log = None
+        log_writer = None
+        
         if mode == "fast":
-            # 打开CSV文件
-            f_comments = open(OUTPUT_FILE, "w", newline="", encoding="utf-8-sig")
-            f_log = open(REQUEST_LOG_FILE, "w", newline="", encoding="utf-8-sig")
+            # 创建JSONL写入器（实时写入）
+            f_jsonl, write_comment = exporter.create_jsonl_writer()
             
-            writer = csv.writer(f_comments)
-            writer.writerow([
-                "视频ID", "评论ID", "主评论ID", "是否作者回复", 
-                "用户名", "评论内容", "精确时间", "地区", "点赞数"
-            ])
-            
-            log_writer = csv.writer(f_log)
-            log_writer.writerow(["视频ID", "请求类型", "请求URL", "响应数据"])
-            
-            # 创建收集器并注入拦截器
-            collector = FastCollector(request_log_writer=log_writer)
+            # 创建收集器并注入拦截器（不记录请求日志）
+            collector = FastCollector(request_log_writer=None)
             page.on("response", collector.handle_response)
             log_print("⚡ XHR 拦截已注入")
         
@@ -484,26 +491,60 @@ def scrape(url, mode=COLLECT_MODE, headless=False):
             wait_for_comments_note(page)
         else:
             wait_for_comments_video(page)
-
+        
+        # 获取视频标题
+        video_title = get_video_title(page)
+        if video_title:
+            log_print(f"📺 正在采集: {video_title}")
+            exporter.set_video_title(video_title)
+        else:
+            log_print("⚠️ 无法获取视频标题，使用默认文件名")
+        
         # 根据模式选择采集方式
         if mode == "fast":
             # 极速模式
-            collect_fast(page, writer, page_type, log_writer, collector, f_comments)
+            collect_fast(page, write_comment, page_type, None, collector, f_jsonl)
             # 关闭文件
-            f_comments.close()
-            f_log.close()
+            if f_jsonl:
+                f_jsonl.close()
         else:
             # 稳定模式
-            with open(OUTPUT_FILE, "w", newline="", encoding="utf-8-sig") as f_comments:
-                writer = csv.writer(f_comments)
-                writer.writerow([
-                    "视频ID", "评论ID", "主评论ID", "是否作者回复", 
-                    "用户名", "评论内容", "精确时间", "地区", "点赞数"
-                ])
+            f_jsonl, write_comment = exporter.create_jsonl_writer()
+            try:
                 if page_type == "note":
-                    collect_note_stable(page, writer)
+                    collect_note_stable(page, write_comment)
                 else:
-                    collect_video_stable(page, writer)
+                    collect_video_stable(page, write_comment)
+            finally:
+                if f_jsonl:
+                    f_jsonl.close()
+        
+        # 从JSONL加载数据并转换为目标格式
+        jsonl_file = exporter.get_jsonl_file()
+        
+        if jsonl_file.exists():
+            # 加载JSONL数据
+            exporter.load_from_jsonl(jsonl_file)
+            
+            # 如果用户选择的不是JSONL，需要转换格式
+            if output_format != "jsonl":
+                # 导出为目标格式
+                final_file = exporter.export()
+                
+                log_print(f"📁 数据已保存到: {final_file}")
+                log_print(f"📦 缓存文件: {jsonl_file}")
+                return str(final_file)
+            else:
+                # 用户选择JSONL格式，将临时文件移动到输出目录
+                import shutil
+                final_jsonl = exporter.output_dir / jsonl_file.name
+                shutil.move(str(jsonl_file), str(final_jsonl))
+                
+                log_print(f"📁 数据已保存到: {final_jsonl}")
+                return str(final_jsonl)
+        else:
+            log_print(f"⚠️ JSONL文件不存在: {jsonl_file}")
+            return None
 
 
 # 导入配置中的常量，避免循环引用

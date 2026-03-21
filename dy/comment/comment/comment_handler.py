@@ -17,7 +17,7 @@ def save_new(comments, seen, writer):
     Args:
         comments: 评论列表
         seen: 已存在的评论ID集合
-        writer: CSV写入器
+        writer: CSV写入器 或 JSONL写入函数
         
     Returns:
         int: 新增评论数量
@@ -30,8 +30,8 @@ def save_new(comments, seen, writer):
             continue
         seen.add(key)
         
-        # 写入CSV
-        writer.writerow([
+        # 准备评论数据
+        comment_data = [
             c.get("video_id", ""),
             c.get("comment_id", ""),
             c.get("parent_comment_id", ""),
@@ -41,7 +41,16 @@ def save_new(comments, seen, writer):
             c.get("exact_time", ""),
             c.get("location", ""),
             c.get("likes", "0")
-        ])
+        ]
+        
+        # 判断writer是函数还是CSV writer对象
+        if callable(writer):
+            # JSONL写入函数
+            writer(comment_data)
+        else:
+            # CSV writer对象
+            writer.writerow(comment_data)
+        
         new_count += 1
     return new_count
 

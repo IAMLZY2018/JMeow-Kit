@@ -67,16 +67,30 @@ class CollectorThread(QThread):
                 scraper.set_progress_callback(self.progress_signal.emit)
                 scraper.set_total_callback(self.total_signal.emit)
                 
-                # 调用模块化的采集函数
-                scrape(self.url, mode=self.collect_mode, headless=self.headless)
+                # 调用模块化的采集函数，获取保存的文件路径
+                output_file = scrape(self.url, mode=self.collect_mode, headless=self.headless)
                 
                 # 读取结果文件统计评论数
-                output_file = OUTPUT_FILE
-                if Path(output_file).exists():
-                    with open(output_file, 'r', encoding='utf-8-sig') as f:
-                        reader = csv.reader(f)
-                        next(reader)  # 跳过表头
-                        self.total_count = sum(1 for _ in reader)
+                if output_file and Path(output_file).exists():
+                    # 根据文件扩展名选择读取方式
+                    if output_file.endswith('.json'):
+                        import json
+                        with open(output_file, 'r', encoding='utf-8') as f:
+                            data = json.load(f)
+                            self.total_count = len(data)
+                    elif output_file.endswith('.xlsx'):
+                        try:
+                            import openpyxl
+                            wb = openpyxl.load_workbook(output_file)
+                            ws = wb.active
+                            self.total_count = ws.max_row - 1  # 减去表头
+                        except:
+                            self.total_count = 0
+                    else:  # CSV
+                        with open(output_file, 'r', encoding='utf-8-sig') as f:
+                            reader = csv.reader(f)
+                            next(reader)  # 跳过表头
+                            self.total_count = sum(1 for _ in reader)
                 
                 self.log_signal.emit(log_print(f"✅ 采集完成，共 {self.total_count} 条评论"))
                 self.finished_signal.emit(self.total_count)

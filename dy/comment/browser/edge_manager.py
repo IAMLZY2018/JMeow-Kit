@@ -109,3 +109,17 @@ def connect_edge(p, headless=False):
         # 每次都创建新的页面（标签页），而不是复用现有页面
         page = ctx.new_page()
         return browser, page
+
+
+def close_headless_browser():
+    """关闭无头浏览器（软件退出时调用）"""
+    global _headless_browser, _headless_context
+    
+    if _headless_browser is not None:
+        try:
+            _headless_browser.close()
+            log_print("✅ 无头浏览器已关闭")
+        except:
+            pass
+        _headless_browser = None
+        _headless_context = None

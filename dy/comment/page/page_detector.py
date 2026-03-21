@@ -21,6 +21,74 @@ def detect_page_type(url: str) -> str:
     return "unknown"
 
 
+def get_video_title(page) -> str:
+    """获取视频/图文标题
+    
+    Args:
+        page: Playwright页面对象
+    
+    Returns:
+        str: 视频标题，获取失败返回空字符串
+    """
+    title = ""
+    
+    try:
+        # 方法1：从页面元数据获取
+        title = page.evaluate("""
+        () => {
+            // 尝试从全局变量或window对象获取
+            if (window.__RENDER_DATA__) {
+                try {
+                    const data = JSON.parse(window.__RENDER_DATA__);
+                    // 视频页面
+                    if (data.aweme_detail && data.aweme_detail.desc) {
+                        return data.aweme_detail.desc;
+                    }
+                    // 图文页面
+                    if (data.noteDetail && data.noteDetail.desc) {
+                        return data.noteDetail.desc;
+                    }
+                } catch (e) {}
+            }
+            return "";
+        }
+        """)
+        
+        if title:
+            return title
+        
+        # 方法2：从页面DOM获取
+        title = page.evaluate("""
+        () => {
+            // 尝试多种选择器
+            const selectors = [
+                '[data-e2e="video-desc"]',
+                '[class*="video-desc"]',
+                '[class*="VideoDesc"]',
+                'h1[class*="title"]',
+                '[class*="note-title"]'
+            ];
+            
+            for (const sel of selectors) {
+                const el = document.querySelector(sel);
+                if (el) {
+                    const text = el.innerText || el.textContent;
+                    if (text && text.trim()) {
+                        return text.trim();
+                    }
+                }
+            }
+            return "";
+        }
+        """)
+        
+        return title
+        
+    except Exception as e:
+        log_print(f"⚠️ 获取视频标题失败: {e}")
+        return ""
+
+
 def get_comment_count(page, page_type: str) -> int:
     """尝试从页面获取评论总数
     

@@ -1,0 +1,16 @@
+{
+  "SCROLL_STEPS": 2,
+  "SCROLL_DELTA": 500,
+  "SCROLL_JITTER": 50,
+  "SCROLL_PAUSE": 0.6,
+  "NO_GROWTH_LIMIT": 3,
+  "EDGE_PATH": "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+  "DEBUG_PORT": 9222,
+  "USER_DATA_DIR": "C:\\edge-debug",
+  "COLLECT_MODE": "fast",
+  "EXPAND_REPLIES": true,
+  "OUTPUT_DIR": "C:/Users/iamlz/Desktop",
+  "OUTPUT_FORMAT": "json",
+  "COLLECT_REPLIES": false,
+  "HEADLESS": true
+}

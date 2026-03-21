@@ -9,8 +9,10 @@ DEBUG_PORT = 9222
 USER_DATA_DIR = r"C:\edge-debug"
 
 # ================= 输出文件配置 =================
-OUTPUT_FILE = "douyin_comments.csv"
-REQUEST_LOG_FILE = "douyin_request_log.csv"
+OUTPUT_DIR = "."  # 输出目录，默认当前目录
+OUTPUT_FORMAT = "csv"  # 输出格式: csv, excel, json
+OUTPUT_FILE = "douyin_comments.csv"  # 兼容旧代码
+REQUEST_LOG_FILE = "douyin_request_log.csv"  # 兼容旧代码
 
 # ================= 滚动配置 =================
 SCROLL_STEPS = 2        # 每轮滚动步数
