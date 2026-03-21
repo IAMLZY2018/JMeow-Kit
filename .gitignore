@@ -1,2 +1,6 @@
 /.codeartsdoer/
 /video/parse-video-py-main/
+/dist/
+/build-history/
+/temp/
+/build/
