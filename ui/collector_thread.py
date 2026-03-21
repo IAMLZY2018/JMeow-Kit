@@ -21,14 +21,16 @@ class CollectorThread(QThread):
     """采集线程"""
     log_signal = Signal(str)  # 日志信号
     progress_signal = Signal(int)  # 进度信号
+    total_signal = Signal(int)  # 总数信号
     finished_signal = Signal(int)  # 完成信号(总评论数)
     
-    def __init__(self, url, config, collect_mode="fast", expand_replies=True):
+    def __init__(self, url, config, collect_mode="fast", expand_replies=True, headless=False):
         super().__init__()
         self.url = url
         self.config = config
         self.collect_mode = collect_mode
         self.expand_replies = expand_replies
+        self.headless = headless
         self.is_running = True
         self.total_count = 0
     
@@ -47,6 +49,7 @@ class CollectorThread(QThread):
             comment_config.SCROLL_PAUSE = self.config.get("SCROLL_PAUSE")
             comment_config.NO_GROWTH_LIMIT = self.config.get("NO_GROWTH_LIMIT")
             comment_config.EXPAND_REPLIES = self.expand_replies
+            comment_config.HEADLESS = self.headless
             
             # 重定向日志输出
             import builtins
@@ -62,9 +65,10 @@ class CollectorThread(QThread):
                 # 设置进度回调
                 import dy.comment.scraper as scraper
                 scraper.set_progress_callback(self.progress_signal.emit)
+                scraper.set_total_callback(self.total_signal.emit)
                 
                 # 调用模块化的采集函数
-                scrape(self.url, mode=self.collect_mode)
+                scrape(self.url, mode=self.collect_mode, headless=self.headless)
                 
                 # 读取结果文件统计评论数
                 output_file = OUTPUT_FILE
@@ -82,9 +86,13 @@ class CollectorThread(QThread):
                 builtins.print = original_print
                 
         except Exception as e:
-            import traceback
-            error_msg = f"❌ 采集失败: {str(e)}\n{traceback.format_exc()}"
-            self.log_signal.emit(log_print(error_msg))
+            # 只输出错误消息，不输出堆栈跟踪
+            error_msg = str(e)
+            # 针对浏览器关闭的情况给出友好提示
+            if "Target page, context or browser has been closed" in error_msg or "browser has been closed" in error_msg:
+                self.log_signal.emit(log_print("⚠️ 任务异常终止！有头模式下请勿关闭打开的浏览器界面！"))
+            else:
+                self.log_signal.emit(log_print(error_msg))
             self.finished_signal.emit(0)
     
     def stop(self):

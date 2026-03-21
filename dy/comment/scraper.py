@@ -10,8 +10,9 @@ from playwright.sync_api import sync_playwright
 
 from .config import (
     OUTPUT_FILE, REQUEST_LOG_FILE, COLLECT_MODE,
-    NO_GROWTH_LIMIT, EXPAND_REPLIES
+    NO_GROWTH_LIMIT
 )
+from . import config as config_module
 from .utils.logger import log_print
 from .browser.edge_manager import connect_edge
 from .page.page_detector import detect_page_type, get_comment_count
@@ -26,6 +27,7 @@ from .scroll.scroll_controller import (
 
 # 全局进度回调函数
 _progress_callback = None
+_total_callback = None  # 总数回调
 _expected_total = 0  # 预计总数
 
 
@@ -35,13 +37,24 @@ def set_progress_callback(callback):
     _progress_callback = callback
 
 
+def set_total_callback(callback):
+    """设置总数回调函数"""
+    global _total_callback
+    _total_callback = callback
+
+
 def update_progress(current, total):
-    """更新进度"""
-    global _progress_callback, _expected_total
-    if _progress_callback and _expected_total > 0:
-        # 计算进度百分比
-        progress = min(100, int((current / _expected_total) * 100))
-        _progress_callback(progress)
+    """更新进度 - 发送实际采集数量"""
+    global _progress_callback
+    if _progress_callback:
+        _progress_callback(current)
+
+
+def notify_total(total):
+    """通知总数"""
+    global _total_callback
+    if _total_callback:
+        _total_callback(total)
 
 
 # ================= 稳定模式采集 =================
@@ -58,6 +71,7 @@ def collect_note_stable(page, writer):
     total_count = get_comment_count(page, "note")
     if total_count > 0:
         print(f"📊 本次预计采集 {total_count} 条评论")
+        notify_total(total_count)
     else:
         print("⚠️ 无法获取评论总数，将采集所有可见评论")
     
@@ -86,7 +100,7 @@ def collect_note_stable(page, writer):
     while True:
         round_n += 1
 
-        if EXPAND_REPLIES:
+        if config_module.EXPAND_REPLIES:
             expand_replies(page)
 
         print(f"第{round_n}轮：滚动 {SCROLL_STEPS} 步...")
@@ -126,6 +140,7 @@ def collect_video_stable(page, writer):
     total_count = get_comment_count(page, "video")
     if total_count > 0:
         print(f"📊 本次预计采集 {total_count} 条评论")
+        notify_total(total_count)
     else:
         print("⚠️ 无法获取评论总数，将采集所有可见评论")
     
@@ -142,7 +157,7 @@ def collect_video_stable(page, writer):
     while True:
         round_n += 1
 
-        if EXPAND_REPLIES:
+        if config_module.EXPAND_REPLIES:
             expand_replies(page)
 
         print(f"第{round_n}轮：滚动 {SCROLL_STEPS} 步...")
@@ -190,6 +205,7 @@ def collect_fast(page, writer, page_type, log_writer=None, collector=None, csv_f
     if total_count > 0:
         _expected_total = total_count
         log_print(f"📊 本次预计采集 {total_count} 条评论")
+        notify_total(total_count)
     else:
         log_print("⚠️ 无法获取评论总数，将采集所有可见评论")
     
@@ -255,7 +271,7 @@ def collect_fast(page, writer, page_type, log_writer=None, collector=None, csv_f
         
         # 展开子评论（会触发 XHR 请求）- 放在滚动后，避免第一轮卡顿
         expanded_count = 0
-        if EXPAND_REPLIES:
+        if config_module.EXPAND_REPLIES:
             expanded_count = expand_replies_fast(page, collector)
         
         # 获取拦截到的评论
@@ -293,59 +309,59 @@ def collect_fast(page, writer, page_type, log_writer=None, collector=None, csv_f
     # 移除监听器
     page.remove_listener("response", collector.handle_response)
     
-    # 设置进度为100%
-    if _progress_callback:
-        _progress_callback(100)
-    
     log_print(f"🎉 完成！共 {total} 条评论")
     log_print(f"📄 评论已保存至: {OUTPUT_FILE}")
     log_print(f"📋 请求日志已保存至: {REQUEST_LOG_FILE}")
 
 
 # ================= 主流程 =================
-def scrape(url, mode=COLLECT_MODE):
+def scrape(url, mode=COLLECT_MODE, headless=False):
     """主采集流程
     
     Args:
         url: 目标URL
         mode: 采集模式 (stable/fast)
+        headless: 是否使用无头模式
     """
     page_type = detect_page_type(url)
     log_print(f"📄 页面类型：{page_type}")
     log_print(f"⚙️ 采集模式：{'稳定模式 (DOM解析)' if mode == 'stable' else '极速模式 (XHR拦截)'}")
+    if headless:
+        log_print(f"🎭 运行模式：无头模式")
 
     with sync_playwright() as p:
-        browser, page = connect_edge(p)
+        browser, page = connect_edge(p, headless=headless)
 
-        # 全屏浏览器
-        try:
-            screen_info = page.evaluate("""
-            () => ({
-                width: screen.availWidth,
-                height: screen.availHeight
-            })
-            """)
-            log_print(f"📺 屏幕尺寸: {screen_info['width']}x{screen_info['height']}")
-
-            page.evaluate("""
-            () => {
-                window.moveTo(0, 0);
-                window.resizeTo(screen.availWidth, screen.availHeight);
-            }
-            """)
-
+        # 全屏浏览器（仅在有头模式下）
+        if not headless:
             try:
-                cdp = page.context.new_cdp_session(page)
-                cdp.send("Browser.setWindowBounds", {
-                    "windowId": 1,
-                    "bounds": {"windowState": "maximized"}
+                screen_info = page.evaluate("""
+                () => ({
+                    width: screen.availWidth,
+                    height: screen.availHeight
                 })
-            except:
-                pass
+                """)
+                log_print(f"📺 屏幕尺寸: {screen_info['width']}x{screen_info['height']}")
 
-            log_print("🖥️ 浏览器已全屏")
-        except Exception as e:
-            log_print(f"⚠️ 全屏设置失败: {e}")
+                page.evaluate("""
+                () => {
+                    window.moveTo(0, 0);
+                    window.resizeTo(screen.availWidth, screen.availHeight);
+                }
+                """)
+
+                try:
+                    cdp = page.context.new_cdp_session(page)
+                    cdp.send("Browser.setWindowBounds", {
+                        "windowId": 1,
+                        "bounds": {"windowState": "maximized"}
+                    })
+                except:
+                    pass
+
+                log_print("🖥️ 浏览器已全屏")
+            except Exception as e:
+                log_print(f"⚠️ 全屏设置失败: {e}")
 
         log_print("🌐 打开页面...")
         page.goto(url, wait_until="domcontentloaded")
@@ -354,6 +370,85 @@ def scrape(url, mode=COLLECT_MODE):
         # 刷新页面防止卡顿
         log_print("🔄 刷新页面防止卡顿...")
         page.reload(wait_until="domcontentloaded")
+        
+        # 检测是否需要登录
+        time.sleep(2)
+        need_login = False
+        try:
+            # 检测登录页面特征
+            current_url = page.url
+            page_content = page.content()
+            
+            # 检测是否跳转到登录页
+            if "login" in current_url.lower() or "passport" in current_url.lower():
+                need_login = True
+            # 检测页面中是否有登录按钮或登录提示
+            elif page.locator('text=/登录|请登录/').count() > 0:
+                # 排除评论区中的"登录"字样（如"登录查看更多评论"）
+                # 只有当页面顶部有明显的登录提示时才判定为未登录
+                login_button_count = page.locator('button:has-text("登录"), a:has-text("登录")').count()
+                if login_button_count > 0:
+                    need_login = True
+            # 检测是否有评论区域（有评论区说明已登录）
+            else:
+                # 增加等待时间，给评论区更多加载时间
+                comment_list_found = False
+                for retry in range(3):  # 最多重试3次
+                    time.sleep(2)
+                    try:
+                        # 尝试多种评论区选择器
+                        comment_selectors = [
+                            '[data-e2e="comment-list"]',
+                            '[data-e2e="comment-list-container"]',
+                            '[class*="comment-list"]',
+                            '[class*="CommentList"]'
+                        ]
+                        for selector in comment_selectors:
+                            if page.locator(selector).count() > 0:
+                                comment_list_found = True
+                                break
+                        if comment_list_found:
+                            break
+                    except:
+                        pass
+                
+                if not comment_list_found:
+                    # 最后再检测一次是否有用户头像或用户信息（已登录的标志）
+                    try:
+                        user_avatar = page.locator('[data-e2e="user-avatar"], [class*="avatar"]').count()
+                        if user_avatar == 0:
+                            need_login = True
+                    except:
+                        need_login = True
+        except:
+            pass
+        
+        # 如果需要登录且是无头模式，提示用户
+        if need_login and headless:
+            log_print("⚠️ 检测到未登录抖音账号")
+            log_print("💡 请先使用有头模式登录一次，登录状态会自动保存")
+            log_print("💡 后续使用无头模式时将自动使用已保存的登录状态")
+            log_print("🔄 正在关闭浏览器...")
+            try:
+                page.close()
+            except:
+                pass
+            raise RuntimeError("❌ 未登录抖音账号，请先使用有头模式登录，再使用无头模式采集")
+        elif need_login:
+            log_print("⚠️ 检测到未登录，请在浏览器中登录抖音账号")
+            log_print("⏳ 等待登录...（登录后将继续采集）")
+            # 等待用户登录（最多等待5分钟）
+            for i in range(300):
+                time.sleep(1)
+                try:
+                    # 检测是否已登录
+                    if page.locator('[data-e2e="comment-list"]').count() > 0:
+                        log_print("✅ 登录成功！继续采集...")
+                        break
+                except:
+                    pass
+            else:
+                raise RuntimeError("❌ 登录超时，请重新运行")
         
         # 极速模式：刷新后立即注入 XHR 拦截器
         collector = None

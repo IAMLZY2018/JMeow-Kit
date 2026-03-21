@@ -19,6 +19,7 @@ SCROLL_JITTER = 50      # 每步幅度随机浮动范围（px）
 SCROLL_PAUSE = 0.6      # 每步滚动间隔（秒）
 NO_GROWTH_LIMIT = 3     # 连续无新增多少轮才结束
 EXPAND_REPLIES = True   # 是否展开子评论
+HEADLESS = False        # 是否无头模式运行
 
 # ================= 采集模式配置 =================
 # 模式选择: "stable" = 稳定模式(DOM解析), "fast" = 极速模式(XHR拦截)

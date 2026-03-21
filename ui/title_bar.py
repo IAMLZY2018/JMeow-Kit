@@ -28,7 +28,7 @@ class TitleBar(QWidget):
         title_label.setFont(QFont("Microsoft YaHei", 12, QFont.Bold))
         layout.addWidget(title_label)
         
-        subtitle_label = QLabel("抖音评论采集工具")
+        subtitle_label = QLabel("极喵采集助手")
         layout.addWidget(subtitle_label)
         
         layout.addStretch()

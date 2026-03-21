@@ -153,7 +153,8 @@ class FastCollector:
                 self.request_count["reply"] += 1
                 self._parse_reply_comments(response)
                 
-        except Exception as e:
+        except BaseException as e:
+            # 捕获所有异常，包括 CancelledError
             pass
     
     def _parse_main_comments(self, response):
@@ -164,6 +165,11 @@ class FastCollector:
         """
         try:
             data = response.json()
+        except BaseException as e:
+            # 异步任务被取消或响应解析失败，静默忽略
+            return
+        
+        try:
             request_url = response.url
             
             # 记录请求日志
@@ -211,6 +217,11 @@ class FastCollector:
         """
         try:
             data = response.json()
+        except BaseException as e:
+            # 异步任务被取消或响应解析失败，静默忽略
+            return
+        
+        try:
             request_url = response.url
             
             # 记录请求日志

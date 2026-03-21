@@ -5,14 +5,78 @@
 from pathlib import Path
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton,
-    QLineEdit, QCheckBox, QTextEdit, QGroupBox, QMessageBox, QFileDialog,
-    QProgressBar
+    QLineEdit, QCheckBox, QTextEdit, QGroupBox, QMessageBox, QFileDialog
 )
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QClipboard
+from PySide6.QtCore import QEvent
+import re
 
 from dy.comment.config import OUTPUT_FILE
 from .collector_thread import CollectorThread, log_print
 from .settings_page import SettingsDialog
+from .widgets import StatsProgressWidget
+
+
+class UrlInputWithPaste(QLineEdit):
+    """支持自动提取抖音链接的输入框"""
+    
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._parent_widget = parent
+    
+    def paste(self):
+        """重写粘贴方法，自动提取链接"""
+        clipboard = QClipboard()
+        text = clipboard.text()
+        
+        # 尝试提取抖音链接
+        extracted_url = self.extract_douyin_url(text)
+        
+        if extracted_url:
+            self.setText(extracted_url)
+        else:
+            super().paste()
+    
+    def insertFromMimeData(self, source):
+        """处理拖放和粘贴操作"""
+        text = source.text()
+        
+        # 尝试提取抖音链接
+        extracted_url = self.extract_douyin_url(text)
+        
+        if extracted_url:
+            self.setText(extracted_url)
+        else:
+            super().insertFromMimeData(source)
+    
+    @staticmethod
+    def extract_douyin_url(text):
+        """从文本中提取抖音链接
+        
+        支持格式：
+        - https://v.douyin.com/xxx/
+        - https://www.douyin.com/video/xxx
+        - https://www.douyin.com/note/xxx
+        """
+        # 抖音短链接
+        pattern1 = r'https://v\.douyin\.com/[a-zA-Z0-9]+/?'
+        match = re.search(pattern1, text)
+        if match:
+            return match.group(0)
+        
+        # 抖音视频链接
+        pattern2 = r'https://www\.douyin\.com/video/\d+'
+        match = re.search(pattern2, text)
+        if match:
+            return match.group(0)
+        
+        # 抖音图文链接
+        pattern3 = r'https://www\.douyin\.com/note/\d+'
+        match = re.search(pattern3, text)
+        if match:
+            return match.group(0)
+        
+        return None
 
 
 class DouyinToolPage(QWidget):
@@ -37,15 +101,39 @@ class DouyinToolPage(QWidget):
         # URL输入
         url_layout = QHBoxLayout()
         url_layout.addWidget(QLabel("视频链接:"))
-        self.url_input = QLineEdit()
-        self.url_input.setPlaceholderText("请输入抖音视频或图文链接")
+        self.url_input = UrlInputWithPaste(self)
+        self.url_input.setPlaceholderText("请输入抖音视频或图文链接，支持粘贴分享文本")
         url_layout.addWidget(self.url_input)
         input_layout.addLayout(url_layout)
         
         # 选项
+        options_layout = QHBoxLayout()
+        options_layout.setSpacing(20)
+        
+        # 子评论选项容器（用于控制间距）
+        reply_option_layout = QHBoxLayout()
+        reply_option_layout.setSpacing(5)  # 设置小间距
+        
         self.collect_replies_cb = QCheckBox("采集子评论")
-        self.collect_replies_cb.setChecked(True)
-        input_layout.addWidget(self.collect_replies_cb)
+        self.collect_replies_cb.setChecked(False)
+        reply_option_layout.addWidget(self.collect_replies_cb)
+        
+        # 添加提示符号
+        tip_label = QLabel("ⓘ")
+        tip_label.setToolTip("开启子评论采集速度会慢很多，非必要可以不开")
+        tip_label.setStyleSheet("QLabel { color: #999; font-size: 14px; }")
+        # 设置提示立即显示
+        tip_label.setToolTipDuration(0)  # 0表示不自动隐藏
+        reply_option_layout.addWidget(tip_label)
+        
+        options_layout.addLayout(reply_option_layout)
+        
+        self.headless_cb = QCheckBox("无头运行")
+        self.headless_cb.setChecked(False)
+        options_layout.addWidget(self.headless_cb)
+        
+        options_layout.addStretch()
+        input_layout.addLayout(options_layout)
         
         # 按钮行
         btn_layout = QHBoxLayout()
@@ -75,20 +163,11 @@ class DouyinToolPage(QWidget):
         main_layout.addWidget(input_group)
         
         # 进度显示
-        progress_group = QGroupBox("进度")
+        progress_group = QGroupBox("采集进度")
         progress_layout = QVBoxLayout(progress_group)
         
-        # 进度条
-        self.progress_bar = QProgressBar()
-        self.progress_bar.setMinimum(0)
-        self.progress_bar.setMaximum(100)
-        self.progress_bar.setValue(0)
-        self.progress_bar.setTextVisible(True)
-        self.progress_bar.setFormat("%p%")
-        progress_layout.addWidget(self.progress_bar)
-        
-        self.progress_label = QLabel("等待开始...")
-        progress_layout.addWidget(self.progress_label)
+        self.stats_widget = StatsProgressWidget(self)
+        progress_layout.addWidget(self.stats_widget)
         
         main_layout.addWidget(progress_group)
         
@@ -118,23 +197,36 @@ class DouyinToolPage(QWidget):
             QMessageBox.warning(self, "警告", "请输入视频链接")
             return
         
+        # 尝试提取抖音链接
+        extracted_url = UrlInputWithPaste.extract_douyin_url(url)
+        if extracted_url:
+            url = extracted_url
+            # 更新输入框显示提取后的链接
+            self.url_input.setText(url)
+        elif not url.startswith('http'):
+            QMessageBox.warning(self, "警告", "请输入有效的抖音链接")
+            return
+        
         # 禁用开始按钮，启用停止按钮
         self.start_btn.setEnabled(False)
         self.stop_btn.setEnabled(True)
         
-        # 获取采集模式和是否展开子评论
+        # 获取采集模式、是否展开子评论、是否无头运行
         collect_mode = self.config.get("COLLECT_MODE", "fast")
         expand_replies = self.collect_replies_cb.isChecked()
+        headless = self.headless_cb.isChecked()
         
         # 创建采集线程
         self.collector_thread = CollectorThread(
             url, 
             self.config, 
             collect_mode,
-            expand_replies
+            expand_replies,
+            headless
         )
         self.collector_thread.log_signal.connect(self.append_log)
         self.collector_thread.progress_signal.connect(self.update_progress)
+        self.collector_thread.total_signal.connect(self.update_total)
         self.collector_thread.finished_signal.connect(self.collect_finished)
         self.collector_thread.start()
     
@@ -171,13 +263,17 @@ class DouyinToolPage(QWidget):
         self.log_text.append(msg)
     
     def update_progress(self, value):
-        """更新进度"""
-        self.progress_bar.setValue(value)
-        self.progress_label.setText(f"进度: {value}%")
+        """更新进度 - value为已采集数量"""
+        self.stats_widget.set_count(value)
+        self.stats_widget.set_status(f"采集中...")
+    
+    def update_total(self, total):
+        """更新总数"""
+        self.stats_widget.set_total(total)
     
     def collect_finished(self, total):
         """采集完成"""
         self.start_btn.setEnabled(True)
         self.stop_btn.setEnabled(False)
-        self.progress_bar.setValue(100)
-        self.progress_label.setText(f"完成: 共采集 {total} 条评论")
+        self.stats_widget.set_count(total)
+        self.stats_widget.set_status(f"✅ 采集完成")
