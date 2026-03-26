@@ -99,7 +99,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='JMeow-Kit-Onefile',
+    name='JMeowKit短视频助手',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -112,4 +112,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon='icon.ico',  # 自定义图标（需要准备 icon.ico 文件）
 )

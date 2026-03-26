@@ -4,9 +4,10 @@
 """
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QPushButton, QStackedWidget, QFrame
+    QPushButton, QStackedWidget, QFrame, QMenu
 )
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction
 
 from .config_manager import Config
 from .douyin_tool_page import DouyinToolPage
@@ -85,6 +86,37 @@ class MainWindow(QMainWindow):
         
         nav_layout.addStretch()
         
+        # 帮助菜单
+        self.help_btn = QPushButton("帮助")
+        self.help_btn.setFixedHeight(30)
+        
+        # 创建下拉菜单
+        help_menu = QMenu(self.help_btn)
+        help_menu.setStyleSheet("""
+            QMenu {
+                background-color: white;
+                border: 1px solid #cccccc;
+                border-radius: 4px;
+                padding: 5px;
+            }
+            QMenu::item {
+                padding: 8px 20px;
+                border-radius: 4px;
+            }
+            QMenu::item:selected {
+                background-color: #0078d4;
+                color: white;
+            }
+        """)
+        
+        # 添加"联系客服"菜单项
+        contact_action = QAction("联系客服", self)
+        contact_action.triggered.connect(self.show_contact_dialog)
+        help_menu.addAction(contact_action)
+        
+        self.help_btn.setMenu(help_menu)
+        nav_layout.addWidget(self.help_btn)
+        
         content_layout.addLayout(nav_layout)
         
         # 页面容器
@@ -107,3 +139,9 @@ class MainWindow(QMainWindow):
         self.douyin_btn.setChecked(index == 0)
         self.short_video_btn.setChecked(index == 1)
         self.page_stack.setCurrentIndex(index)
+    
+    def show_contact_dialog(self):
+        """显示联系客服对话框"""
+        from contact_dialog import ContactDialog
+        dialog = ContactDialog(parent=self)
+        dialog.exec()

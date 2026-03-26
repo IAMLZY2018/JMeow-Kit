@@ -3,7 +3,7 @@ chcp 65001 >nul
 setlocal enabledelayedexpansion
 
 echo ========================================
-echo   JMeow Kit 多格式打包脚本
+echo   JMeowKit短视频助手 打包脚本
 echo ========================================
 echo.
 
@@ -42,14 +42,14 @@ if not exist "%HISTORY_DIR%\onefile" mkdir "%HISTORY_DIR%\onefile"
 if not exist "%HISTORY_DIR%\dir" mkdir "%HISTORY_DIR%\dir"
 
 REM 复制单文件
-if exist "dist\JMeow-Kit-Onefile.exe" (
-    copy "dist\JMeow-Kit-Onefile.exe" "%HISTORY_DIR%\onefile" >nul
-    echo 已保存: %HISTORY_DIR%\onefile\JMeow-Kit-Onefile.exe
+if exist "dist\JMeowKit短视频助手.exe" (
+    copy "dist\JMeowKit短视频助手.exe" "%HISTORY_DIR%\onefile" >nul
+    echo 已保存: %HISTORY_DIR%\onefile\JMeowKit短视频助手.exe
 )
 
 REM 复制目录模式
-if exist "dist\JMeow-Kit" (
-    xcopy "dist\JMeow-Kit" "%HISTORY_DIR%\dir" /E /I /Q >nul
+if exist "dist\JMeowKit短视频助手" (
+    xcopy "dist\JMeowKit短视频助手" "%HISTORY_DIR%\dir" /E /I /Q >nul
     echo 已保存: %HISTORY_DIR%\dir)
 
 echo.
@@ -57,8 +57,8 @@ echo ========================================
 echo 打包完成！
 echo.
 echo 当前输出:
-echo   单文件: dist\JMeow-Kit-Onefile.exe
-echo   目录:   dist\JMeow-Kitecho.
+echo   单文件: dist\JMeowKit短视频助手.exe
+echo   目录:   dist\JMeowKit短视频助手echo.
 echo 历史记录: %HISTORY_DIR%
 echo ========================================
 

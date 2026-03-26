@@ -97,7 +97,7 @@ exe = EXE(
     a.scripts,
     [],
     exclude_binaries=True,
-    name='JMeow-Kit',
+    name='JMeowKit短视频助手',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -108,6 +108,7 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
+    icon='icon.ico',  # 自定义图标（需要准备 icon.ico 文件）
 )
 
 coll = COLLECT(
@@ -118,5 +119,5 @@ coll = COLLECT(
     strip=False,
     upx=True,
     upx_exclude=[],
-    name='JMeow-Kit',
+    name='JMeowKit短视频助手',
 )
