@@ -133,9 +133,12 @@ class MainWindow(QMainWindow):
         content_layout.addWidget(self.page_stack)
         
         # 底部联系客服提示
-        footer_layout = QHBoxLayout()
+        footer_widget = QWidget()
+        footer_widget.setFixedHeight(30)
+        footer_layout = QHBoxLayout(footer_widget)
+        footer_layout.setContentsMargins(0, 0, 0, 0)
         footer_layout.addStretch()
-        
+
         self.contact_hint_label = QLabel("更多定制需求，异常反馈，联系客服")
         self.contact_hint_label.setFont(QFont("Microsoft YaHei", 10))
         self.contact_hint_label.setStyleSheet("""
@@ -152,8 +155,8 @@ class MainWindow(QMainWindow):
         self.contact_hint_label.setCursor(Qt.PointingHandCursor)
         self.contact_hint_label.mousePressEvent = lambda event: self.show_contact_dialog()
         footer_layout.addWidget(self.contact_hint_label)
-        
-        content_layout.addLayout(footer_layout)
+
+        content_layout.addWidget(footer_widget)
         
         frame_layout.addWidget(content_widget)
     

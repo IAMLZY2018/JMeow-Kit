@@ -270,10 +270,11 @@ class UpdateDialog(QDialog):
             # 比较版本号是否匹配
             if latest_version == self.current_version:
                 # 版本号匹配，当前已是最新版本
-                self.content_label.setText("当前已是最新版本！")
-                # 延迟关闭对话框
-                from PySide6.QtCore import QTimer
-                QTimer.singleShot(1000, self.accept)
+                content = "当前已是最新版本！\n\n"
+                content += f"当前版本: {self.current_version}\n"
+                content += f"发布时间: {publish_time}\n\n"
+                content += f"更新内容:\n{update_content}\n"
+                self.content_label.setText(content)
             else:
                 # 版本号不匹配，提示更新
                 # 检查是否跳过此版本
