@@ -4,10 +4,10 @@
 """
 from PySide6.QtWidgets import (
     QMainWindow, QWidget, QVBoxLayout, QHBoxLayout,
-    QPushButton, QStackedWidget, QFrame, QMenu
+    QPushButton, QStackedWidget, QFrame, QMenu, QLabel
 )
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
+from PySide6.QtGui import QAction, QFont
 
 from .config_manager import Config
 from .douyin_tool_page import DouyinToolPage
@@ -33,7 +33,7 @@ class MainWindow(QMainWindow):
         event.accept()
     
     def init_ui(self):
-        self.setWindowTitle("JMeow Kit - 工具集")
+        self.setWindowTitle("JMeow自媒体助手")
         self.setMinimumSize(900, 650)
         
         # 隐藏系统标题栏
@@ -131,6 +131,29 @@ class MainWindow(QMainWindow):
         self.page_stack.addWidget(self.short_video_page)
         
         content_layout.addWidget(self.page_stack)
+        
+        # 底部联系客服提示
+        footer_layout = QHBoxLayout()
+        footer_layout.addStretch()
+        
+        self.contact_hint_label = QLabel("更多定制需求，异常反馈，联系客服")
+        self.contact_hint_label.setFont(QFont("Microsoft YaHei", 10))
+        self.contact_hint_label.setStyleSheet("""
+            QLabel {
+                color: #999999;
+                text-decoration: none;
+            }
+            QLabel:hover {
+                color: #0078d4;
+                text-decoration: underline;
+                cursor: pointer;
+            }
+        """)
+        self.contact_hint_label.setCursor(Qt.PointingHandCursor)
+        self.contact_hint_label.mousePressEvent = lambda event: self.show_contact_dialog()
+        footer_layout.addWidget(self.contact_hint_label)
+        
+        content_layout.addLayout(footer_layout)
         
         frame_layout.addWidget(content_widget)
     

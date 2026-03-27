@@ -1,9 +1,12 @@
 # -*- mode: python ; coding: utf-8 -*-
 """
-JMeow Kit - 单文件模式打包配置
+JMeow Kit - Single File Build Configuration
 """
 
 block_cipher = None
+
+# 版本号
+VERSION = '1.0.0'
 
 a = Analysis(
     ['main.py'],
@@ -11,6 +14,8 @@ a = Analysis(
     binaries=[],
     datas=[
         ('config.json', '.'),
+        ('public/ico', 'public/ico'),
+        ('public/pic', 'public/pic'),
     ],
     hiddenimports=[
         'PySide6.QtCore',
@@ -67,8 +72,14 @@ a = Analysis(
         'dy.comment.utils.data_exporter',
         'dy.comment.utils.logger',
         'dy.comment.page.page_detector',
+        'api_service',
+        'device_manager',
+        'activation_manager',
+        'activation_dialog',
+        'update_dialog',
+        'contact_dialog',
     ],
-    hookspath=[],
+    hookspath=['.'],
     hooksconfig={},
     runtime_hooks=[],
     excludes=[
@@ -99,7 +110,7 @@ exe = EXE(
     a.zipfiles,
     a.datas,
     [],
-    name='JMeowKit短视频助手',
+    name=f'JMeowKit自媒体助手-{VERSION}',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
@@ -112,5 +123,5 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon='icon.ico',  # 自定义图标（需要准备 icon.ico 文件）
+    icon='public/ico/app.ico',
 )

@@ -24,12 +24,9 @@ class TitleBar(QWidget):
         layout.setSpacing(10)
         
         # 标题
-        title_label = QLabel("JMeow Kit")
+        title_label = QLabel("JMeow自媒体助手")
         title_label.setFont(QFont("Microsoft YaHei", 12, QFont.Bold))
         layout.addWidget(title_label)
-        
-        subtitle_label = QLabel("极喵采集助手")
-        layout.addWidget(subtitle_label)
         
         layout.addStretch()
         
