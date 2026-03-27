@@ -473,6 +473,7 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
         
         # 根据模式选择采集方式
         user_stopped = False
+        exception_occurred = None
         try:
             if mode == "fast":
                 # 极速模式
@@ -488,17 +489,18 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
                 finally:
                     if f_jsonl:
                         f_jsonl.close()
-        except RuntimeError as e:
-            # 如果是用户停止采集，标记并继续保存数据
+        except Exception as e:
+            # 捕获所有异常，标记并继续保存数据
+            exception_occurred = e
             if "用户停止采集" in str(e):
                 user_stopped = True
                 log_print("💾 正在保存已采集的数据...")
-                # 关闭文件
-                if f_jsonl and not f_jsonl.closed:
-                    f_jsonl.close()
             else:
-                # 其他异常直接抛出
-                raise
+                log_print(f"⚠️ 采集异常: {str(e)}")
+                log_print("💾 正在保存已采集的数据...")
+            # 关闭文件
+            if f_jsonl and not f_jsonl.closed:
+                f_jsonl.close()
         finally:
             # 确保文件关闭
             if f_jsonl and not f_jsonl.closed:
@@ -517,10 +519,10 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
                 final_file = exporter.export()
                 
                 log_print(f"📁 数据已保存到: {final_file}")
-                log_print(f"📦 缓存文件: {jsonl_file}")
                 
-                if user_stopped:
-                    raise RuntimeError("用户停止采集")
+                # 如果有异常，抛出
+                if exception_occurred:
+                    raise exception_occurred
                 
                 return str(final_file)
             else:
@@ -531,15 +533,17 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
                 
                 log_print(f"📁 数据已保存到: {final_jsonl}")
                 
-                if user_stopped:
-                    raise RuntimeError("用户停止采集")
+                # 如果有异常，抛出
+                if exception_occurred:
+                    raise exception_occurred
                 
                 return str(final_jsonl)
         else:
             log_print(f"⚠️ JSONL文件不存在: {jsonl_file}")
             
-            if user_stopped:
-                raise RuntimeError("用户停止采集")
+            # 如果有异常，抛出
+            if exception_occurred:
+                raise exception_occurred
             
             return None
 
