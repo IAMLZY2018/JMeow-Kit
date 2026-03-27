@@ -30,6 +30,7 @@ from .scroll.scroll_controller import (
 _progress_callback = None
 _total_callback = None  # 总数回调
 _expected_total = 0  # 预计总数
+_stop_flag = False  # 停止标志
 
 
 def set_progress_callback(callback):
@@ -42,6 +43,12 @@ def set_total_callback(callback):
     """设置总数回调函数"""
     global _total_callback
     _total_callback = callback
+
+
+def set_stop_flag(flag):
+    """设置停止标志"""
+    global _stop_flag
+    _stop_flag = flag
 
 
 def update_progress(current, total):
@@ -99,6 +106,11 @@ def collect_note_stable(page, writer):
     print(f"初始：页面 {len(comments)} 条，新增 {new_count} 条，累计 {total} 条")
 
     while True:
+        # 检查停止标志
+        if _stop_flag:
+            print("🛑 用户停止采集")
+            raise RuntimeError("用户停止采集")
+        
         round_n += 1
 
         if config_module.EXPAND_REPLIES:
@@ -156,6 +168,11 @@ def collect_video_stable(page, writer):
     print(f"📍 评论区坐标 x={pos['x']:.0f} y={pos['y']:.0f}")
 
     while True:
+        # 检查停止标志
+        if _stop_flag:
+            print("🛑 用户停止采集")
+            raise RuntimeError("用户停止采集")
+        
         round_n += 1
 
         if config_module.EXPAND_REPLIES:
@@ -206,6 +223,9 @@ def collect_fast(page, writer, page_type, log_writer=None, collector=None, csv_f
     if total_count > 0:
         _expected_total = total_count
         log_print(f"📊 本次预计采集 {total_count} 条评论")
+        # 如果未开启子评论采集，添加提示
+        if not config_module.EXPAND_REPLIES:
+            log_print("⚠️ 本次未开启子评论采集，实际采集到的评论数量会有较大差距，属于正常现象")
         notify_total(total_count)
     else:
         log_print("⚠️ 无法获取评论总数，将采集所有可见评论")
@@ -258,6 +278,11 @@ def collect_fast(page, writer, page_type, log_writer=None, collector=None, csv_f
         log_print("⚠️ 初始加载：未捕获到评论，等待滚动触发...")
     
     while True:
+        # 检查停止标志
+        if _stop_flag:
+            print("🛑 用户停止采集")
+            raise RuntimeError("用户停止采集")
+        
         round_n += 1
         
         # 滚动触发请求
@@ -325,6 +350,9 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
     Returns:
         str: 保存的文件路径
     """
+    global _stop_flag
+    _stop_flag = False  # 重置停止标志
+    
     page_type = detect_page_type(url)
     log_print(f"📄 页面类型：{page_type}")
     log_print(f"⚙️ 采集模式：{'稳定模式 (DOM解析)' if mode == 'stable' else '极速模式 (XHR拦截)'}")
@@ -374,83 +402,26 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
         page.reload(wait_until="domcontentloaded")
         
         # 检测是否需要登录
-        time.sleep(2)
+        time.sleep(3)  # 增加等待时间
         need_login = False
         try:
-            # 检测登录页面特征
-            current_url = page.url
-            page_content = page.content()
-            
-            # 检测是否跳转到登录页
-            if "login" in current_url.lower() or "passport" in current_url.lower():
+            # 检测semi-button-content中是否有"登录"按钮
+            login_button = page.locator('[class*="semi-button-content"]:has-text("登录")').count()
+            if login_button > 0:
                 need_login = True
-            # 检测页面中是否有登录按钮或登录提示
-            elif page.locator('text=/登录|请登录/').count() > 0:
-                # 排除评论区中的"登录"字样（如"登录查看更多评论"）
-                # 只有当页面顶部有明显的登录提示时才判定为未登录
-                login_button_count = page.locator('button:has-text("登录"), a:has-text("登录")').count()
-                if login_button_count > 0:
-                    need_login = True
-            # 检测是否有评论区域（有评论区说明已登录）
-            else:
-                # 增加等待时间，给评论区更多加载时间
-                comment_list_found = False
-                for retry in range(3):  # 最多重试3次
-                    time.sleep(2)
-                    try:
-                        # 尝试多种评论区选择器
-                        comment_selectors = [
-                            '[data-e2e="comment-list"]',
-                            '[data-e2e="comment-list-container"]',
-                            '[class*="comment-list"]',
-                            '[class*="CommentList"]'
-                        ]
-                        for selector in comment_selectors:
-                            if page.locator(selector).count() > 0:
-                                comment_list_found = True
-                                break
-                        if comment_list_found:
-                            break
-                    except:
-                        pass
-                
-                if not comment_list_found:
-                    # 最后再检测一次是否有用户头像或用户信息（已登录的标志）
-                    try:
-                        user_avatar = page.locator('[data-e2e="user-avatar"], [class*="avatar"]').count()
-                        if user_avatar == 0:
-                            need_login = True
-                    except:
-                        need_login = True
         except:
             pass
         
         # 如果需要登录且是无头模式，提示用户
         if need_login and headless:
             log_print("⚠️ 检测到未登录抖音账号")
-            log_print("💡 请先使用有头模式登录一次，登录状态会自动保存")
-            log_print("💡 后续使用无头模式时将自动使用已保存的登录状态")
-            log_print("🔄 正在关闭浏览器...")
-            try:
-                page.close()
-            except:
-                pass
-            raise RuntimeError("❌ 未登录抖音账号，请先使用有头模式登录，再使用无头模式采集")
+            log_print("💡 请取消勾选无头运行，点击'开始采集'，并完成登录")
+            log_print("💡 然后正常使用抖音刷2个以上的视频，再执行采集任务")
+            raise RuntimeError("NEED_LOGIN_HEADLESS")
         elif need_login:
-            log_print("⚠️ 检测到未登录，请在浏览器中登录抖音账号")
-            log_print("⏳ 等待登录...（登录后将继续采集）")
-            # 等待用户登录（最多等待5分钟）
-            for i in range(300):
-                time.sleep(1)
-                try:
-                    # 检测是否已登录
-                    if page.locator('[data-e2e="comment-list"]').count() > 0:
-                        log_print("✅ 登录成功！继续采集...")
-                        break
-                except:
-                    pass
-            else:
-                raise RuntimeError("❌ 登录超时，请重新运行")
+            log_print("⚠️ 检测到未登录抖音账号")
+            log_print("💡 请完成登录，然后正常使用抖音刷2个以上的视频，再执行采集任务")
+            raise RuntimeError("NEED_LOGIN_NORMAL")
         
         # 极速模式：刷新后立即注入 XHR 拦截器
         collector = None
@@ -501,23 +472,37 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
             log_print("⚠️ 无法获取视频标题，使用默认文件名")
         
         # 根据模式选择采集方式
-        if mode == "fast":
-            # 极速模式
-            collect_fast(page, write_comment, page_type, None, collector, f_jsonl)
-            # 关闭文件
-            if f_jsonl:
-                f_jsonl.close()
-        else:
-            # 稳定模式
-            f_jsonl, write_comment = exporter.create_jsonl_writer()
-            try:
-                if page_type == "note":
-                    collect_note_stable(page, write_comment)
-                else:
-                    collect_video_stable(page, write_comment)
-            finally:
-                if f_jsonl:
+        user_stopped = False
+        try:
+            if mode == "fast":
+                # 极速模式
+                collect_fast(page, write_comment, page_type, None, collector, f_jsonl)
+            else:
+                # 稳定模式
+                f_jsonl, write_comment = exporter.create_jsonl_writer()
+                try:
+                    if page_type == "note":
+                        collect_note_stable(page, write_comment)
+                    else:
+                        collect_video_stable(page, write_comment)
+                finally:
+                    if f_jsonl:
+                        f_jsonl.close()
+        except RuntimeError as e:
+            # 如果是用户停止采集，标记并继续保存数据
+            if "用户停止采集" in str(e):
+                user_stopped = True
+                log_print("💾 正在保存已采集的数据...")
+                # 关闭文件
+                if f_jsonl and not f_jsonl.closed:
                     f_jsonl.close()
+            else:
+                # 其他异常直接抛出
+                raise
+        finally:
+            # 确保文件关闭
+            if f_jsonl and not f_jsonl.closed:
+                f_jsonl.close()
         
         # 从JSONL加载数据并转换为目标格式
         jsonl_file = exporter.get_jsonl_file()
@@ -533,6 +518,10 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
                 
                 log_print(f"📁 数据已保存到: {final_file}")
                 log_print(f"📦 缓存文件: {jsonl_file}")
+                
+                if user_stopped:
+                    raise RuntimeError("用户停止采集")
+                
                 return str(final_file)
             else:
                 # 用户选择JSONL格式，将临时文件移动到输出目录
@@ -541,9 +530,17 @@ def scrape(url, mode=COLLECT_MODE, headless=False) -> str:
                 shutil.move(str(jsonl_file), str(final_jsonl))
                 
                 log_print(f"📁 数据已保存到: {final_jsonl}")
+                
+                if user_stopped:
+                    raise RuntimeError("用户停止采集")
+                
                 return str(final_jsonl)
         else:
             log_print(f"⚠️ JSONL文件不存在: {jsonl_file}")
+            
+            if user_stopped:
+                raise RuntimeError("用户停止采集")
+            
             return None
 
 

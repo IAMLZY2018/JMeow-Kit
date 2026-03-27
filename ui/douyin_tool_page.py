@@ -59,8 +59,8 @@ class UrlInputWithPaste(QLineEdit):
         - https://www.douyin.com/video/xxx
         - https://www.douyin.com/note/xxx
         """
-        # 抖音短链接
-        pattern1 = r'https://v\.douyin\.com/[a-zA-Z0-9]+/?'
+        # 抖音短链接（支持包含连字符、下划线等特殊字符）
+        pattern1 = r'https://v\.douyin\.com/[a-zA-Z0-9\-_]+/?'
         match = re.search(pattern1, text)
         if match:
             return match.group(0)
@@ -166,6 +166,10 @@ class DouyinToolPage(QWidget):
         self.dir_btn.clicked.connect(self.select_output_dir)
         dir_layout.addWidget(self.dir_btn)
         
+        self.open_dir_btn = QPushButton("打开目录")
+        self.open_dir_btn.clicked.connect(self.open_output_dir)
+        dir_layout.addWidget(self.open_dir_btn)
+        
         input_layout.addLayout(dir_layout)
         
         # 按钮行
@@ -224,6 +228,24 @@ class DouyinToolPage(QWidget):
         if dir_path:
             self.dir_input.setText(dir_path)
     
+    def open_output_dir(self):
+        """打开输出目录"""
+        import os
+        import subprocess
+        
+        output_dir = self.dir_input.text().strip() or "."
+        output_path = Path(output_dir)
+        
+        # 如果目录不存在，创建它
+        if not output_path.exists():
+            output_path.mkdir(parents=True, exist_ok=True)
+        
+        # 打开目录
+        if os.name == 'nt':  # Windows
+            os.startfile(str(output_path.absolute()))
+        elif os.name == 'posix':  # Linux/Mac
+            subprocess.Popen(['xdg-open', str(output_path.absolute())])
+    
     def start_collect(self):
         """开始采集"""
         url = self.url_input.text().strip()
@@ -278,16 +300,37 @@ class DouyinToolPage(QWidget):
         self.collector_thread.progress_signal.connect(self.update_progress)
         self.collector_thread.total_signal.connect(self.update_total)
         self.collector_thread.finished_signal.connect(self.collect_finished)
+        self.collector_thread.error_signal.connect(self.show_error_dialog)
         self.collector_thread.start()
+    
+    def show_error_dialog(self, error_msg):
+        """显示错误对话框"""
+        QMessageBox.warning(self, "提示", error_msg)
     
     def stop_collect(self):
         """停止采集"""
         if self.collector_thread:
-            self.collector_thread.stop()
-            self.append_log(log_print("正在停止采集..."))
+            # 弹窗确认
+            reply = QMessageBox.question(
+                self, 
+                "确认停止", 
+                "确定要停止采集吗？\n已采集的数据将会保存。",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No
+            )
+            
+            if reply == QMessageBox.Yes:
+                self.collector_thread.stop()
+                self.append_log(log_print("正在停止采集..."))
     
     def append_log(self, msg):
         """添加日志"""
+        # 检查是否包含特殊标记，添加颜色
+        if "📊 本次预计采集" in msg:
+            msg = f'<span style="color: #ff4444; font-weight: bold;">{msg}</span>'
+        elif "⚠️ 本次未开启子评论采集" in msg:
+            msg = f'<span style="color: #ff8800;">{msg}</span>'
+        
         self.log_text.append(msg)
     
     def update_progress(self, value):

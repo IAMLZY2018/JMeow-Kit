@@ -73,13 +73,13 @@ class MainWindow(QMainWindow):
         nav_layout.setSpacing(10)
         
         # 导航按钮
-        self.douyin_btn = QPushButton("抖音工具")
+        self.douyin_btn = QPushButton("抖音评论采集")
         self.douyin_btn.setCheckable(True)
         self.douyin_btn.setChecked(True)
         self.douyin_btn.clicked.connect(lambda: self.switch_page(0))
         nav_layout.addWidget(self.douyin_btn)
         
-        self.short_video_btn = QPushButton("短视频工具")
+        self.short_video_btn = QPushButton("下载工具")
         self.short_video_btn.setCheckable(True)
         self.short_video_btn.clicked.connect(lambda: self.switch_page(1))
         nav_layout.addWidget(self.short_video_btn)

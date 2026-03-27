@@ -36,13 +36,17 @@ class Config:
     }
     
     def __init__(self):
+        # 获取用户目录
+        self.user_dir = Path.home() / ".jmeow_kit"
+        self.user_dir.mkdir(exist_ok=True)
+        self.config_file = self.user_dir / self.CONFIG_FILE
         self.config = self.load_config()
     
     def load_config(self):
         """加载配置"""
-        if Path(self.CONFIG_FILE).exists():
+        if self.config_file.exists():
             try:
-                with open(self.CONFIG_FILE, 'r', encoding='utf-8') as f:
+                with open(self.config_file, 'r', encoding='utf-8') as f:
                     saved_config = json.load(f)
                     # 合并默认配置
                     config = self.DEFAULT_CONFIG.copy()
@@ -55,7 +59,7 @@ class Config:
     def save_config(self):
         """保存配置"""
         try:
-            with open(self.CONFIG_FILE, 'w', encoding='utf-8') as f:
+            with open(self.config_file, 'w', encoding='utf-8') as f:
                 json.dump(self.config, f, indent=2, ensure_ascii=False)
         except Exception as e:
             print(f"保存配置失败: {e}")

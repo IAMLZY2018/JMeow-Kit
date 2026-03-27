@@ -23,6 +23,7 @@ class CollectorThread(QThread):
     progress_signal = Signal(int)  # 进度信号
     total_signal = Signal(int)  # 总数信号
     finished_signal = Signal(int)  # 完成信号(总评论数)
+    error_signal = Signal(str)  # 错误信号（用于弹窗提示）
     
     def __init__(self, url, config, collect_mode="fast", expand_replies=True, headless=False):
         super().__init__()
@@ -102,13 +103,55 @@ class CollectorThread(QThread):
         except Exception as e:
             # 只输出错误消息，不输出堆栈跟踪
             error_msg = str(e)
-            # 针对浏览器关闭的情况给出友好提示
-            if "Target page, context or browser has been closed" in error_msg or "browser has been closed" in error_msg:
+            
+            # 处理特殊错误类型
+            if error_msg == "NEED_LOGIN_HEADLESS":
+                # 无头模式下未登录
+                self.error_signal.emit(
+                    "检测到未登录抖音账号\n\n"
+                    "请按以下步骤操作：\n"
+                    "1. 取消勾选'无头运行'\n"
+                    "2. 点击'开始采集'\n"
+                    "3. 在打开的浏览器中完成登录\n"
+                    "4. 正常使用抖音刷2个以上的视频\n"
+                    "5. 再执行采集任务"
+                )
+            elif error_msg == "NEED_LOGIN_NORMAL":
+                # 有头模式下未登录
+                self.error_signal.emit(
+                    "检测到未登录抖音账号\n\n"
+                    "请按以下步骤操作：\n"
+                    "1. 在打开的浏览器中完成登录\n"
+                    "2. 正常使用抖音刷2个以上的视频\n"
+                    "3. 再执行采集任务"
+                )
+            elif error_msg == "LOGIN_TIMEOUT":
+                # 登录超时
+                self.error_signal.emit(
+                    "登录超时\n\n"
+                    "请重新运行软件，并在浏览器中完成登录"
+                )
+            elif "Target page, context or browser has been closed" in error_msg or "browser has been closed" in error_msg:
+                # 浏览器被关闭
                 self.log_signal.emit(log_print("⚠️ 任务异常终止！有头模式下请勿关闭打开的浏览器界面！"))
+            elif "用户停止采集" in error_msg:
+                # 用户主动停止
+                self.log_signal.emit(log_print("✅ 已停止采集"))
             else:
+                # 其他错误
                 self.log_signal.emit(log_print(error_msg))
+            
             self.finished_signal.emit(0)
     
     def stop(self):
         """停止采集"""
         self.is_running = False
+        # 设置全局停止标志
+        import dy.comment.scraper as scraper
+        scraper.set_stop_flag(True)
+        # 强制关闭浏览器
+        try:
+            from dy.comment.browser.edge_manager import close_headless_browser
+            close_headless_browser()
+        except:
+            pass
