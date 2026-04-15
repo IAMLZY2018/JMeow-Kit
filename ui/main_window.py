@@ -12,6 +12,7 @@ from PySide6.QtGui import QAction, QFont
 from .config_manager import Config
 from .douyin_tool_page import DouyinToolPage
 from .short_video_tool_page import ShortVideoToolPage
+from .transcription_tool_page import TranscriptionToolPage
 from .title_bar import TitleBar
 
 
@@ -84,6 +85,11 @@ class MainWindow(QMainWindow):
         self.short_video_btn.clicked.connect(lambda: self.switch_page(1))
         nav_layout.addWidget(self.short_video_btn)
         
+        self.transcription_btn = QPushButton("文案识别")
+        self.transcription_btn.setCheckable(True)
+        self.transcription_btn.clicked.connect(lambda: self.switch_page(2))
+        nav_layout.addWidget(self.transcription_btn)
+        
         nav_layout.addStretch()
         
         # 帮助菜单
@@ -130,6 +136,10 @@ class MainWindow(QMainWindow):
         self.short_video_page = ShortVideoToolPage()
         self.page_stack.addWidget(self.short_video_page)
         
+        # 转写工具页面
+        self.transcription_page = TranscriptionToolPage()
+        self.page_stack.addWidget(self.transcription_page)
+        
         content_layout.addWidget(self.page_stack)
         
         # 底部联系客服提示
@@ -164,6 +174,7 @@ class MainWindow(QMainWindow):
         """切换页面"""
         self.douyin_btn.setChecked(index == 0)
         self.short_video_btn.setChecked(index == 1)
+        self.transcription_btn.setChecked(index == 2)
         self.page_stack.setCurrentIndex(index)
     
     def show_contact_dialog(self):

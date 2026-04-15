@@ -12,5 +12,11 @@
   "OUTPUT_DIR": "C:/Users/iamlz/Desktop",
   "OUTPUT_FORMAT": "json",
   "COLLECT_REPLIES": false,
-  "HEADLESS": true
+  "HEADLESS": true,
+  "TRANSCRIPTION": {
+    "USE_GPU": false,
+    "MODEL_SIZE": "base",
+    "LANGUAGE": "自动",
+    "OUTPUT_FORMAT": "txt"
+  }
 }
